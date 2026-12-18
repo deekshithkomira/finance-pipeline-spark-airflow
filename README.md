@@ -105,6 +105,7 @@ Verified: extracting through May 31 and then running June gives 919,438 + 221,87
 7. How much cash came in and went out through the bank each month?
 
 All seven use standard SQL that also runs on Redshift. `jobs/warehouse_report.py` runs them and builds `reports/<date>/close_report.html`.
+A sample from the June 30 run is in [docs/sample_close_report.html](docs/sample_close_report.html) (download it and open it in a browser), with its summary in [docs/sample_summary.json](docs/sample_summary.json).
 
 ## Monitoring in Datadog (`monitoring/`)
 
@@ -154,6 +155,6 @@ airflow dags test finance_close 2026-06-30        # one full run
 Any single step runs by hand too: `bin/run_job.sh load_warehouse --as-of 2026-06-30 --run-date 2026-06-30`.
 `jobs/ingest_bronze.py` is an alternative first step that lands CSV extract files instead of reading the database.
 
-The same close logic, in SQL on a single machine, is in [fusion-finance-close-reporting](../fusion-finance-close-reporting).
+The same close logic, in SQL on a single machine, is in [fusion-finance-close-reporting](https://github.com/deekshithkomira/fusion-finance-close-reporting).
 
 Built with Python, PySpark 3.5, Apache Airflow 2.10, PostgreSQL, Parquet and the Datadog DogStatsD client.
