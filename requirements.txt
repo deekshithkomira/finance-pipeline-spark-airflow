@@ -4,3 +4,7 @@ pandas
 pyarrow
 datadog
 pytest
+psycopg2-binary
+reportlab==4.2.5
+openpyxl==3.1.5
+scikit-learn==1.5.2

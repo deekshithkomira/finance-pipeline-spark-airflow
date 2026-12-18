@@ -1,0 +1,11 @@
+entity,group,key,name,activity,golden_record,similarity
+supplier,1,500492,Redstone North Builders Corporation,1,False,1.0
+supplier,1,500310,Redstone North Builders LLC,356,True,1.0
+supplier,2,500427,Riverbend Point Foods LLC,351,False,1.0
+supplier,2,500491,Riverbend  Point Foods Grp.,386,True,1.0
+supplier,3,500490,"MAPLE RIDGE PARTNERS, INC.",344,False,1.0
+supplier,3,500268,Maple Ridge Partners Group,353,True,1.0
+customer,1,700436,Lakeside West Electric Corp,303,True,1.0
+customer,1,700736,Lakeside  West Electric Grp.,293,False,1.0
+customer,2,700532,Liberty Brook Builders Inc,326,True,1.0
+customer,2,700735,"LIBERTY BROOK BUILDERS, INC.",317,False,1.0

@@ -3,13 +3,24 @@ finance_close: daily month-end close pipeline, from the operational database to 
 
     source_ready >> extract_oltp >> build_silver >> data_quality_gate >> build_gold
                                                                           ├─> publish_close_pack
-                                                                          └─> load_warehouse >> build_close_report
+                                                                          └─> load_warehouse ─┬─> build_close_report   ─┐
+                                                                                              ├─> build_oracle_reports ─┤
+                                                                                              ├─> build_dashboard      ─┼─> uat_traceability
+                                                                                              ├─> data_governance      ─┤
+                                                                                              └─> data_science         ─┘
 
 - source_ready waits until the operational database holds the day's transactions.
 - extract_oltp pulls only rows changed since the last watermark (PySpark over JDBC) into the data lake.
 - The data quality gate fails the run (and stops everything after it) if any integrity check fails.
 - build_gold fails the run if the bank reconciliation does not tie to zero.
 - load_warehouse publishes the star schema in one transaction and fails if counts don't match the lake.
+- build_oracle_reports writes Oracle Fusion-style GL, AP, AR and Cash Management reports (PDF + Excel) and fails if
+  any report's control check fails (trial balance out of balance, aging not equal to the subledger, bank rec off).
+- build_dashboard writes the analyst dashboard (KPIs, charts, worklist, exceptions, written insights).
+- data_governance checks the catalog against the warehouse, scores 23 DQ rules, keeps the issue log, finds duplicate
+  suppliers/customers and refreshes the masked analyst schema.
+- data_science scores open invoices for late-payment risk, flags unusual journals, runs Benford's test and forecasts cash.
+- uat_traceability runs the 16 acceptance tests against this run's outputs and writes the traceability matrix.
 - Each Spark step retries twice with exponential backoff and has a 45-minute timeout.
 - Every task failure and every finished run sends an event and metrics to Datadog (DogStatsD, port 8125).
 """
@@ -155,5 +166,18 @@ with DAG(
     report = BashOperator(task_id="build_close_report",
                           bash_command=f"'{ROOT}/.venv/bin/python' '{ROOT}/jobs/warehouse_report.py' --as-of {AS_OF}")
 
+    oracle = BashOperator(task_id="build_oracle_reports",
+                          bash_command=f"'{ROOT}/.venv/bin/python' '{ROOT}/jobs/oracle_reports.py' --as-of {AS_OF}")
+    dash = BashOperator(task_id="build_dashboard",
+                        bash_command=f"'{ROOT}/.venv/bin/python' '{ROOT}/jobs/analyst_dashboard.py' --as-of {AS_OF}")
+
+    gov = BashOperator(task_id="data_governance",
+                       bash_command=f"'{ROOT}/.venv/bin/python' '{ROOT}/jobs/governance.py' --as-of {AS_OF}")
+    ds = BashOperator(task_id="data_science",
+                      bash_command=f"'{ROOT}/.venv/bin/python' '{ROOT}/jobs/data_science.py' --as-of {AS_OF}")
+    uat = BashOperator(task_id="uat_traceability", retries=0,
+                       bash_command=f"'{ROOT}/.venv/bin/python' '{ROOT}/jobs/uat_traceability.py' --as-of {AS_OF} --run-date {RUN_DATE}")
+
     ready >> extract >> silver >> dq >> gold >> [pub, dw]
-    dw >> report
+    dw >> [report, oracle, dash, gov, ds]
+    [pub, report, oracle, dash, gov, ds] >> uat

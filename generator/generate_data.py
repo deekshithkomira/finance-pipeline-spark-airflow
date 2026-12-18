@@ -57,6 +57,8 @@ NAME_A = ["Granite", "Harbor", "Summit", "Pioneer", "Beacon", "Riverbend", "Nort
           "Atlas", "Liberty", "Coastal", "Union"]
 NAME_B = ["Logistics", "Builders", "Health", "Foods", "Properties", "Manufacturing", "Energy",
           "Systems", "Supply", "Partners", "Labs", "Electric", "Hospitality", "Transit", "Retail"]
+NAME_M = ["Ridge", "Point", "Valley", "Bay", "Creek", "Field", "Hill", "Stone", "Brook", "Grove", "Park", "Lake",
+          "North", "South", "West", "East"]
 NAME_C = ["Inc", "LLC", "Co", "Group", "Corp"]
 
 
@@ -106,11 +108,37 @@ class Builder:
         return self.ids[key]
 
     def company_name(self, used):
+        # the three-word core must be unique, so two different companies never differ only by "Inc" vs "LLC"
         while True:
-            n = f"{self.r.choice(NAME_A)} {self.r.choice(NAME_B)} {self.r.choice(NAME_C)}"
-            if n not in used:
-                used.add(n)
-                return n
+            core = f"{self.r.choice(NAME_A)} {self.r.choice(NAME_M)} {self.r.choice(NAME_B)}"
+            if core not in used:
+                used.add(core)
+                return f"{core} {self.r.choice(NAME_C)}"
+
+    def plant_master_data_duplicates(self):
+        """The same supplier or customer entered twice under a variant spelling, as happens in real ERPs.
+        The duplicate gets its own id, so its invoices and payments are split across two records.
+        Written to mdm_planted.json (separate from the close exceptions in planted_issues.json)."""
+        def variant(name, how):
+            core = name.rsplit(" ", 1)[0]
+            return {"upper_inc": core.upper() + ", INC.", "abbrev": core.replace(" ", "  ", 1) + " Grp.",
+                    "suffix": core + (" Corporation" if not name.endswith("Corp") else " Company")}[how]
+        self.mdm_planted = []
+        for table, key, name_col, n, start in (("POZ_SUPPLIERS", "VENDOR_ID", "VENDOR_NAME", 3, "vendor"),
+                                               ("HZ_CUST_ACCOUNTS", "CUST_ACCOUNT_ID", "ACCOUNT_NAME", 2, "cust")):
+            originals = self.r.sample(self.t[table], n)
+            for orig, how in zip(originals, ["upper_inc", "abbrev", "suffix"]):
+                dup = dict(orig)
+                dup[key] = self.nid(start)
+                dup[name_col] = variant(orig[name_col], how)
+                if table == "POZ_SUPPLIERS":
+                    dup["SEGMENT1"] = f"S{dup[key]}"
+                else:
+                    dup["ACCOUNT_NUMBER"] = f"C{dup[key]}"
+                self.t[table].append(dup)
+                self.mdm_planted.append({"entity": "supplier" if table == "POZ_SUPPLIERS" else "customer",
+                                         "original_id": orig[key], "original_name": orig[name_col],
+                                         "duplicate_id": dup[key], "duplicate_name": dup[name_col]})
 
     # ---------- reference data ----------
     def reference_data(self):
@@ -185,9 +213,11 @@ class Builder:
 
     def amount(self, lo, hi):
         # skewed toward smaller invoices, like real AP/AR
-        v = self.r.lognormvariate(0, 0.9)
-        cents = int(min(hi, max(lo, lo + (hi - lo) * v / 12)) * 100)
-        return cents
+        # redraw out-of-range values instead of capping them, so no artificial pile-up sits at the maximum
+        while True:
+            x = lo + (hi - lo) * self.r.lognormvariate(0, 0.9) / 12
+            if x <= hi:
+                return int(x * 100)
 
     # ---------- business flows ----------
     def opening(self):
@@ -447,6 +477,7 @@ class Builder:
 
     def build(self):
         self.reference_data()
+        self.plant_master_data_duplicates()
         self.opening()
         self.receivables()
         self.payables()
@@ -470,6 +501,8 @@ def write(b, out):
             w.writerows(rows)
     with open(os.path.join(out, "planted_issues.json"), "w") as f:
         json.dump(b.planted, f, indent=2)
+    with open(os.path.join(out, "mdm_planted.json"), "w") as f:
+        json.dump(getattr(b, "mdm_planted", []), f, indent=2)
 
 
 def main():

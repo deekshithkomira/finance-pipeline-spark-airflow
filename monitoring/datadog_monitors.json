@@ -131,5 +131,70 @@
       },
       "notify_no_data": false
     }
+  },
+  {
+    "name": "[finance_close] Oracle financial report control check failed",
+    "type": "query alert",
+    "query": "max(last_1d):max:finance_pipeline.oracle_reports.failed_checks{*} > 0",
+    "message": "{{value}} Oracle report control check(s) failed (trial balance out of balance, aging not equal to the subledger, or bank rec off). The reports were not published; check the build_oracle_reports task log. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Data quality score below target",
+    "type": "query alert",
+    "query": "min(last_1d):min:finance_pipeline.governance.dq_score{*} < 95",
+    "message": "The governance DQ score fell to {{value}} (target 95). See reports/<date>/governance/dq_scorecard.html for the failing rules and the issue log for owners. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 95,
+        "warning": 97
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] UAT acceptance test failed",
+    "type": "query alert",
+    "query": "max(last_1d):max:finance_pipeline.uat.tests_failed{*} > 0",
+    "message": "{{value}} acceptance test(s) failed after the run. The requirements traceability matrix in reports/<date>/uat shows which requirement and the evidence. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Late-payment model no better than baseline",
+    "type": "query alert",
+    "query": "max(last_1d):max:finance_pipeline.ds.late_payment_auc_lift{*} <= 0",
+    "message": "The late-payment model's ROC AUC is not above the customer-class baseline, so its risk scores were not published. Retrain or investigate data drift. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false
+    }
   }
 ]

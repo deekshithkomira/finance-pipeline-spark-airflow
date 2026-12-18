@@ -55,7 +55,10 @@ def test_dag_loads():
         "source_ready": [], "extract_oltp": ["source_ready"], "build_silver": ["extract_oltp"],
         "data_quality_gate": ["build_silver"], "build_gold": ["data_quality_gate"],
         "publish_close_pack": ["build_gold"], "load_warehouse": ["build_gold"],
-        "build_close_report": ["load_warehouse"]}
+        "build_close_report": ["load_warehouse"], "build_oracle_reports": ["load_warehouse"],
+        "build_dashboard": ["load_warehouse"], "data_governance": ["load_warehouse"], "data_science": ["load_warehouse"],
+        "uat_traceability": sorted(["publish_close_pack", "build_close_report", "build_oracle_reports", "build_dashboard",
+                                    "data_governance", "data_science"])}
 
 
 @pytest.mark.parametrize("seed", [11, 2026])
@@ -157,4 +160,24 @@ def test_incremental_extract_to_warehouse(tmp_path):
         w.execute("SELECT unreconciled_difference FROM dw.rpt_bank_rec")
         assert float(w.fetchone()[0]) == 0.0
     oltp.close()
+
+    # Oracle-style reports and the analyst dashboard read the warehouse; both exit non-zero if a control check fails
+    env.update(DW_DSN="host=localhost port=5433 dbname=finance_dw_test user=finance", REPORTS_DIR=str(tmp_path / "reports"))
+    for script in ("oracle_reports.py", "analyst_dashboard.py"):
+        subprocess.run([sys.executable, f"jobs/{script}", "--as-of", DATE], env=env, cwd=ROOT, check=True,
+                       capture_output=True)
+    pdfs = sorted(p.name.split("_")[0] for p in (tmp_path / "reports" / DATE / "oracle").glob("*.pdf"))
+    assert pdfs == ["AP-AGE", "AR-AGE", "CE-REC", "GL-IS", "GL-JE", "GL-TB"]
+    assert list((tmp_path / "reports" / DATE / "oracle").glob("*.xlsx"))
+    assert "Close exceptions" in (tmp_path / "reports" / DATE / "finance_dashboard.html").read_text()
     dw.close()
+
+    # governance, data science, then every acceptance test against this run's outputs
+    for args in (["governance.py", "--as-of", DATE], ["data_science.py", "--as-of", DATE],
+                 ["uat_traceability.py", "--as-of", DATE, "--run-date", DATE]):
+        r = subprocess.run([sys.executable, f"jobs/{args[0]}", *args[1:]], env=env, cwd=ROOT, capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    uat = json.loads((tmp_path / "reports" / DATE / "uat" / "uat_results.json").read_text())
+    assert [t["test"] for t in uat if t["result"] != "PASS"] == []
+    gov = json.loads((tmp_path / "reports" / DATE / "governance" / "governance_summary.json").read_text())
+    assert gov["undocumented_columns"] == [] and gov["supplier_duplicate_groups"] == 3 and gov["customer_duplicate_groups"] == 2

@@ -1,0 +1,6 @@
+issue_id,rule_id,table_name,dimension,description,severity,owner,steward,opened_on,due_on,status,last_seen,failing_rows,closed_on
+DQ-AP-A1,AP-A1,fact_ap_invoice,Accuracy,Invoices validated in Payables but not accounted in GL,High,AP Manager,AP Specialist (data steward),2026-06-30,2026-07-02,Open,2026-06-30,3,
+DQ-AP-U1,AP-U1,fact_ap_invoice,Uniqueness,No supplier has the same invoice number twice (duplicate payment risk),High,AP Manager,AP Specialist (data steward),2026-05-29,2026-05-31,Open,2026-06-30,24,
+DQ-MD-U1,MD-U1,dim_supplier,Uniqueness,Suppliers that look like duplicates of another supplier (see MDM match report),High,AP Manager,AP Specialist (data steward),2026-05-29,2026-05-31,Open,2026-06-30,3,
+DQ-MD-U2,MD-U2,dim_customer,Uniqueness,Customers that look like duplicates of another customer (see MDM match report),High,AR / Credit Manager,Collections Analyst (data steward),2026-05-29,2026-05-31,Open,2026-06-30,2,
+DQ-AP-K2,AP-K2,fact_ap_invoice,Consistency,Invoices from suppliers that were inactive on the invoice date,Medium,AP Manager,AP Specialist (data steward),2026-05-29,2026-06-03,Open,2026-06-30,1,
