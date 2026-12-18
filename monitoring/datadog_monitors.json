@@ -1,0 +1,135 @@
+[
+  {
+    "name": "[finance_close] DAG run failed",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:finance_pipeline.airflow.dag_runs{status:failure}.as_count() > 0",
+    "message": "The finance close pipeline failed. Check the Airflow task log linked in the failure event. The close pack for today was not published. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false,
+      "renotify_interval": 0
+    }
+  },
+  {
+    "name": "[finance_close] No successful run since yesterday (freshness)",
+    "type": "query alert",
+    "query": "sum(last_26h):sum:finance_pipeline.airflow.dag_runs{status:success}.as_count() < 1",
+    "message": "No successful close run in 26 hours. Either the operational database had no new transactions (source_ready timed out) or the scheduler is down. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1
+      },
+      "notify_no_data": true,
+      "no_data_timeframe": 1560
+    }
+  },
+  {
+    "name": "[finance_close] Data quality gate failed",
+    "type": "query alert",
+    "query": "max(last_1h):max:finance_pipeline.dq.checks_failed{*} > 0",
+    "message": "{{value}} data quality check(s) failed. The run stopped before building reports. See the dq.failed_rows metric by check for which one.",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Bank reconciliation does not tie",
+    "type": "query alert",
+    "query": "max(last_1h):abs(max:finance_pipeline.gold.bank_rec_unexplained{*}) > 0.01",
+    "message": "Bank rec has an unexplained difference of ${{value}}. Treasury and the GL accountant need to review cash_match before sign-off.",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0.01
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Rows quarantined",
+    "type": "query alert",
+    "query": "max(last_1h):sum:finance_pipeline.silver.quarantined_rows{*} > 0",
+    "message": "{{value}} extract rows failed type or required-field checks and were quarantined. They are not in today's reports.",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 100,
+        "warning": 0
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Run slower than usual",
+    "type": "query alert",
+    "query": "max(last_1h):max:finance_pipeline.airflow.dag_duration_seconds{*} > 1800",
+    "message": "The close pipeline took {{value}} seconds (normal is a few minutes). Check for a much larger extract or a slow Spark stage.",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 1800,
+        "warning": 900
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Warehouse load does not match the lake",
+    "type": "query alert",
+    "query": "max(last_1h):max:finance_pipeline.warehouse.load_mismatches{*} > 0",
+    "message": "Warehouse row counts or GL balance don't match the data lake. The publish step rolled back, so reports still show the previous load. @finance-data-oncall",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 0
+      },
+      "notify_no_data": false
+    }
+  },
+  {
+    "name": "[finance_close] Extract watermark falling behind",
+    "type": "query alert",
+    "query": "max(last_4h):max:finance_pipeline.extract.oldest_watermark_lag_hours{*} > 48",
+    "message": "The incremental extract's oldest watermark is {{value}} hours behind the run date. A table has stopped receiving new rows or the extract keeps failing.",
+    "tags": [
+      "team:finance-data",
+      "service:finance_close"
+    ],
+    "options": {
+      "thresholds": {
+        "critical": 48,
+        "warning": 30
+      },
+      "notify_no_data": false
+    }
+  }
+]

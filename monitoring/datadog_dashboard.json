@@ -1,0 +1,370 @@
+{
+  "title": "Finance Close Pipeline",
+  "description": "Operational DB -> PySpark -> data lake -> warehouse pipeline for Oracle Fusion-style GL, AP, AR and Cash Management. Import with Dashboards > New Dashboard > Import JSON, or POST to /api/v1/dashboard.",
+  "layout_type": "ordered",
+  "template_variables": [
+    {
+      "name": "env",
+      "prefix": "env",
+      "default": "*"
+    }
+  ],
+  "widgets": [
+    {
+      "definition": {
+        "type": "group",
+        "title": "Run health",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Last run duration (s)",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.airflow.dag_duration_seconds{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Failed DAG runs (24h)",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "sum:finance_pipeline.airflow.dag_runs{$env,status:failure}.as_count()",
+                  "aggregator": "sum",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "Spark job duration by job (s)",
+              "requests": [
+                {
+                  "q": "avg:finance_pipeline.job.duration_seconds.avg{$env} by {job}",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "Task retries and failures",
+              "requests": [
+                {
+                  "q": "sum:finance_pipeline.airflow.task_retries{$env} by {task}.as_count()",
+                  "display_type": "bars"
+                },
+                {
+                  "q": "sum:finance_pipeline.airflow.task_failures{$env} by {task}.as_count()",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "Extract from operational database",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "Rows extracted per table (incremental)",
+              "requests": [
+                {
+                  "q": "sum:finance_pipeline.extract.rows{$env} by {table}",
+                  "display_type": "bars"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Rows extracted (last run)",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.extract.rows_total{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Oldest watermark lag (hours)",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.extract.oldest_watermark_lag_hours{$env}",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 48,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 48,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "Data volume and quality",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "Rows landed per table (bronze, CSV file mode)",
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.bronze.rows{$env} by {table}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "GL lines processed (last run)",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.gold.gl_lines_processed{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "toplist",
+              "title": "Quarantined rows by table",
+              "requests": [
+                {
+                  "q": "top(max:finance_pipeline.silver.quarantined_rows{$env} by {table}, 10, 'last', 'desc')"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "toplist",
+              "title": "Data quality failures by check",
+              "requests": [
+                {
+                  "q": "top(max:finance_pipeline.dq.failed_rows{$env} by {check}, 15, 'last', 'desc')"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "Close status",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Bank rec unexplained ($)",
+              "precision": 2,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.gold.bank_rec_unexplained{$env}",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": "!=",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "AP vs GL unexplained ($)",
+              "precision": 2,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.gold.ap_recon_unexplained{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Open close exceptions",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.gold.exceptions{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "toplist",
+              "title": "Exceptions by type",
+              "requests": [
+                {
+                  "q": "top(max:finance_pipeline.gold.exceptions_by_type{$env} by {exception}, 10, 'last', 'desc')"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "timeseries",
+              "title": "DSO and DPO (days)",
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.kpi.dso{$env}",
+                  "display_type": "line"
+                },
+                {
+                  "q": "max:finance_pipeline.kpi.dpo{$env}",
+                  "display_type": "line"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "event_stream",
+              "title": "Pipeline events",
+              "query": "tags:job:airflow OR tags:job:data_quality OR tags:job:build_gold",
+              "event_size": "s"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "group",
+        "title": "Warehouse",
+        "layout_type": "ordered",
+        "widgets": [
+          {
+            "definition": {
+              "type": "toplist",
+              "title": "Rows in warehouse by table",
+              "requests": [
+                {
+                  "q": "top(max:finance_pipeline.warehouse.rows{$env} by {table}, 15, 'last', 'desc')"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Lake vs warehouse mismatches",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.warehouse.load_mismatches{$env}",
+                  "aggregator": "last",
+                  "conditional_formats": [
+                    {
+                      "comparator": ">",
+                      "value": 0,
+                      "palette": "white_on_red"
+                    },
+                    {
+                      "comparator": "<=",
+                      "value": 0,
+                      "palette": "white_on_green"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Posted GL net in warehouse ($)",
+              "precision": 2,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.warehouse.gl_posted_net{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          },
+          {
+            "definition": {
+              "type": "query_value",
+              "title": "Analytics questions answered",
+              "precision": 0,
+              "requests": [
+                {
+                  "q": "max:finance_pipeline.report.questions_answered{$env}",
+                  "aggregator": "last"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

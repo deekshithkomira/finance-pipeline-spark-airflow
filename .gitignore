@@ -1,0 +1,13 @@
+.venv/
+landing/
+lake/
+reports/
+logs/
+airflow_home/
+__pycache__/
+*.pyc
+spark-warehouse/
+metastore_db/
+derby.log
+.DS_Store
+pgdata/

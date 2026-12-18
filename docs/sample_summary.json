@@ -1,0 +1,23 @@
+{
+  "as_of": "2026-06-30",
+  "run_date": "2026-06-30",
+  "exceptions": 11,
+  "exceptions_by_type": {
+    "CASH_TRANSPOSITION": 1,
+    "CASH_UNRECORDED_BANK_FEE": 1,
+    "AP_PAYMENT_TO_INACTIVE_SUPPLIER": 1,
+    "GL_UNPOSTED_JOURNAL": 1,
+    "AP_DUPLICATE_INVOICE": 2,
+    "AR_UNAPPLIED_RECEIPT": 2,
+    "AP_NOT_TRANSFERRED_TO_GL": 3
+  },
+  "bank_rec_unexplained": 0.0,
+  "kpis": {
+    "Days Sales Outstanding (DSO)": "59.0",
+    "Days Payable Outstanding (DPO)": "44.8",
+    "GL cash balance": "3.7160226995E8",
+    "AR due in next 30 days": "2.8167801817E8",
+    "AP due in next 30 days": "1.6046097803E8",
+    "Projected cash in 30 days": "4.9281931009E8"
+  }
+}
